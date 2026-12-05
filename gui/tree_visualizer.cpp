@@ -1,4 +1,4 @@
-#include "gui/tree_visualizer.hpp"
+#include "gui/tree_visualizer.h"
 #include <iostream>
 #include <memory>
 #include <string>
@@ -67,6 +67,10 @@ namespace gui {
     }
 
     void DrawTree(const std::string& tree_string) {
+        if (tree_string == "{}" || tree_string.empty()) {
+            std::cout << "Дерево пусто.\n";
+            return;
+        }
         std::size_t i = 0;
         auto root = ParseString(tree_string, i);
         std::cout << "------------------------\n";

@@ -1,2 +1,8 @@
 build/
 .vscode/
+.vs/
+__pycache__/
+*.exe
+*.obj
+*.pdb
+*.lib
