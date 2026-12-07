@@ -137,30 +137,6 @@ private:
         }
     }
 
-    void ToStringRecursive(const Node* current, std::stringstream& s) const {
-        if (!current) {
-            s << "_";
-            return;
-        }
-        s << "[";
-        s << current->first_key;
-        if (current->second_key) {
-            s << ", " << *current->second_key;
-        }
-        s << "]";
-        s << "(";
-        ToStringRecursive(current->left.get(), s);
-        s << ")";
-        if (current->second_key) {
-            s << "(";
-            ToStringRecursive(current->middle.get(), s);
-            s << ")";
-        }
-        s << "(";
-        ToStringRecursive(current->right.get(), s);
-        s << ")";
-    }
-
     const Node* FindNodeRecursive(const Node* current, const T& value) const {
         if (!current) return nullptr;
         if (current->first_key == value || (current->second_key && *current->second_key == value))
@@ -557,71 +533,6 @@ private:
             func(*node->second_key);
         }
     }
-        
-    void SkipSpaces(const std::string& s, std::size_t& pos) const {
-        while (pos < s.size() && std::isspace(static_cast<unsigned char>(s[pos]))) ++pos;
-    }
-
-    T ReadKey(const std::string& s, std::size_t& pos) const {
-        SkipSpaces(s, pos);
-        std::size_t end = pos;
-        while (end < s.size() && s[end] != ',' && s[end] != ']') ++end;
-        const std::string token = s.substr(pos, end - pos);
-        pos = end;
-        std::istringstream iss(token);
-        T value{};
-        if (!(iss >> value)) throw std::invalid_argument("FromString: пустой или некорректный ключ");
-        iss >> std::ws;
-        if (!iss.eof()) throw std::invalid_argument("FromString: мусор в ключе '" + token + "'");
-        return value;
-    }
-
-    std::shared_ptr<Node> ReadChild(const std::string& s, std::size_t& pos,
-                                    int depth, int& leaf_depth) const {
-        SkipSpaces(s, pos);
-        if (pos >= s.size() || s[pos] != '(') throw std::invalid_argument("FromString: ожидался '('");
-        ++pos;
-        auto child = FromStringRecursive(s, pos, depth + 1, leaf_depth);
-        SkipSpaces(s, pos);
-        if (pos >= s.size() || s[pos] != ')') throw std::invalid_argument("FromString: ожидался ')'");
-        ++pos;
-        return child;
-    }
-
-    std::shared_ptr<Node> FromStringRecursive(const std::string& s, std::size_t& pos,
-                                              int depth, int& leaf_depth) const {
-        SkipSpaces(s, pos);
-        if (pos >= s.size()) throw std::invalid_argument("FromString: неожиданный конец строки");
-        if (s[pos] == '_') { ++pos; return nullptr; }
-        if (s[pos] != '[') throw std::invalid_argument("FromString: ожидался '[' или '_'");
-        ++pos;
-
-        T first = ReadKey(s, pos);
-        std::optional<T> second;
-        SkipSpaces(s, pos);
-        if (pos < s.size() && s[pos] == ',') { ++pos; second = ReadKey(s, pos); SkipSpaces(s, pos); }
-        if (pos >= s.size() || s[pos] != ']') throw std::invalid_argument("FromString: ожидался ']'");
-        ++pos;
-
-        auto node = second ? std::make_shared<Node>(std::move(first), std::move(*second))
-                           : std::make_shared<Node>(std::move(first));
-        if (node->second_key && !(node->first_key < *node->second_key))
-            throw std::invalid_argument("FromString: ключи узла не по возрастанию");
-
-        node->left = ReadChild(s, pos, depth, leaf_depth);
-        if (node->second_key) node->middle = ReadChild(s, pos, depth, leaf_depth);
-        node->right = ReadChild(s, pos, depth, leaf_depth);
-
-        const bool is_leaf = !node->left && !node->middle && !node->right;
-        if (!is_leaf && (!node->left || !node->right || (node->second_key && !node->middle)))
-            throw std::invalid_argument("FromString: неполный внутренний узел");
-        if (is_leaf) {
-            if (leaf_depth == -1) leaf_depth = depth;
-            else if (leaf_depth != depth)
-                throw std::invalid_argument("FromString: листья на разных уровнях");
-        }
-        return node;
-    }
 
     bool ValidateKeyOrder(const Node* current, std::optional<T> lower,
                              std::optional<T> upper) const {
@@ -723,37 +634,6 @@ public:
 
     bool empty() const { 
         return !root_; 
-    }
-
-    // внещний класс должен это делать, используя Traverse дерева
-    std::string ToString() {
-        if (!root_) {
-            return "{}";
-        }  
-        std::stringstream s;
-        ToStringRecursive(root_.get(), s);
-        return s.str();
-    }
-
-    // отдельный класс т.к. формат хранения одного дерева может/должен разнится
-    // этот внешний класс парсит строку и создает(и возвращает) новое дерево
-    void FromString(const std::string& s) {
-        const std::size_t begin = s.find_first_not_of(" \t\r\n");
-        if (begin == std::string::npos) { root_ = nullptr; size_ = 0; return; }
-        const std::size_t end = s.find_last_not_of(" \t\r\n");
-        const std::string t = s.substr(begin, end - begin + 1);
-        if (t == "{}") { root_ = nullptr; size_ = 0; return; }
-
-        std::size_t pos = 0;
-        int leaf_depth = -1;
-        auto new_root = FromStringRecursive(t, pos, 0, leaf_depth);
-        SkipSpaces(t, pos);
-        if (pos != t.size()) throw std::invalid_argument("FromString: лишние символы в конце");
-        if (new_root && !ValidateKeyOrder(new_root.get(), std::nullopt, std::nullopt))
-            throw std::invalid_argument("FromString: нарушен порядок ключей");
-
-        size_ = CountKeysRecursive(new_root.get());
-        root_ = std::move(new_root);
     }
 
     template <typename Func>
