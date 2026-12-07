@@ -1,7 +1,7 @@
 #include "test_helpers.h"
 #include <gtest/gtest.h>
 #include <utility>
-#include "library/ternary_tree.h"
+#include "tree_lib/ternary_tree.h"
 
 TEST(ternary_tree_memory, default_constructor) {
     TernaryTree<int> tree;

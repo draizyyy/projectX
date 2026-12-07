@@ -1,6 +1,7 @@
 #pragma once
-#include <string>
+
+#include <istream>
 
 namespace gui {
-    void DrawTree(const std::string& treeString);
+    void DrawTree(std::istream& input);
 }

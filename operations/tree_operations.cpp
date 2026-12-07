@@ -39,7 +39,7 @@ namespace {
 
         return a * b;
     }
-
+ // map
     template <typename OutT, typename T, typename Func>
     TernaryTree<OutT> Map(
         const TernaryTree<T>& tree, Func func
@@ -111,6 +111,7 @@ namespace operations {
         }
     }
 
+    // перенести в консоль
     TernaryTree<int> MapInt(
         const TernaryTree<int>& tree, int kind
     ) {

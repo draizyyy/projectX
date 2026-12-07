@@ -2,7 +2,7 @@
 #include <stdexcept>
 #include <climits>
 #include "test_helpers.h"
-#include "main/tree_operations.h"
+#include "operations/tree_operations.h"
 
 TEST(ternary_tree_functional, sum) {
     TernaryTree<int> tree;

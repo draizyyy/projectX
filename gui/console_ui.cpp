@@ -1,6 +1,6 @@
 #include "console_ui.h"
 #include "tree_visualizer.h"
-#include "main/tree_operations.h"
+#include "operations/tree_operations.h"
 #include "tree_serializer.h"
 
 #include <iostream>
@@ -50,13 +50,15 @@ namespace {
             return;
         }
 
-        std::ostringstream output;
+        std::stringstream stream;
 
-        TreeSerializer<T>::Serialize(tree, output);
+        TreeSerializer<T>::Serialize(tree, stream);
 
-        gui::DrawTree(output.str());
+        stream.seekg(0);
+
+        gui::DrawTree(stream);
     }
-
+    
     void PrintMenu(const TernaryTree<int>& tree) {
         std::cout << "\n======== 2-3 ДЕРЕВО ========\n";
         std::cout << "Количество ключей: "

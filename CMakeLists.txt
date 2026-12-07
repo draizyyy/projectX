@@ -4,12 +4,12 @@ project(projectX LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_subdirectory(library)
+add_subdirectory(tree_lib)
 
 
 add_executable(app
     main/main.cpp
-    main/tree_operations.cpp
+    operations/tree_operations.cpp
     gui/console_ui.cpp
     gui/tree_visualizer.cpp
 )
@@ -41,7 +41,7 @@ add_executable(ternary_tree_tests
     tests/ternary_tree_serialization_tests.cpp
     tests/ternary_tree_subtree_tests.cpp
     tests/ternary_tree_stress_tests.cpp
-    main/tree_operations.cpp
+    operations/tree_operations.cpp
 )
 
 target_include_directories(ternary_tree_tests PRIVATE

@@ -5,7 +5,7 @@
 #include <random>
 #include <set>
 #include <vector>
-#include "library/ternary_tree.h"
+#include "tree_lib/ternary_tree.h"
 
 TEST(ternary_tree_stress, random_ops_vs_std_set) {
     std::mt19937 rng(20261124);

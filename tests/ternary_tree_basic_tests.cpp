@@ -1,6 +1,6 @@
 #include "test_helpers.h"
 #include <gtest/gtest.h>
-#include "library/ternary_tree.h"
+#include "tree_lib/ternary_tree.h"
 
 TEST(ternary_tree_basic, insert_and_contains) {
     TernaryTree<int> tree;
