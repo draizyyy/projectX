@@ -1,11 +1,11 @@
+#include "test_helpers.h"
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <numeric>
 #include <random>
 #include <set>
 #include <vector>
-#include "base/adt/ternary_tree.h"
-#include "base/traversal/collect_visitor.h"
+#include "library/ternary_tree.h"
 
 TEST(ternary_tree_stress, random_ops_vs_std_set) {
     std::mt19937 rng(20261124);
@@ -29,8 +29,8 @@ TEST(ternary_tree_stress, random_ops_vs_std_set) {
             ASSERT_EQ(InOrderValues(tree), std::vector<int>(model.begin(), model.end()));
         }
         if (i % 5000 == 0) {
-            TernaryTree<int> copy;
-            copy.FromString(tree.ToString());
+            auto copy = DeserializeText(SerializeText(tree));
+
             ASSERT_TRUE(copy == tree);
         }
     }

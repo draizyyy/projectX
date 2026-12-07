@@ -1,4 +1,4 @@
-#include "gui/tree_visualizer.h"
+#include "tree_visualizer.h"
 #include <iostream>
 #include <memory>
 #include <string>

@@ -1,82 +1,116 @@
 #include <gtest/gtest.h>
-#include "base/adt/ternary_tree.h"
-#include "base/traversal/traversal_strategies.h"
-#include "base/traversal/visitors.h"
-#include "base/traversal/collect_visitor.h"
+#include <stdexcept>
+#include <climits>
+#include "test_helpers.h"
+#include "main/tree_operations.h"
 
-TEST(ternary_tree_functional, sum_visitor) {
+TEST(ternary_tree_functional, sum) {
     TernaryTree<int> tree;
-    for (int x : {5, -3, 12, 7, 0}) tree.Insert(x);
-    SumVisitor<int> visitor;
-    InOrderTraversal<int> order;
-    tree.Traverse(order, visitor);
-    ASSERT_EQ(visitor.GetResult(), 21);
+
+    for (int x : {5, -3, 12, 7, 0})
+        tree.Insert(x);
+
+    ASSERT_EQ(operations::Sum(tree), 21LL);
 }
 
-TEST(ternary_tree_functional, max_visitor) {
+TEST(ternary_tree_functional, max) {
     TernaryTree<int> tree;
-    for (int x : {5, -3, 12, 7, 0}) tree.Insert(x);
-    MaxVisitor<int> visitor;
-    InOrderTraversal<int> order;
-    tree.Traverse(order, visitor);
-    ASSERT_TRUE(visitor.GetResult().has_value());
-    ASSERT_EQ(*visitor.GetResult(), 12);
+
+    for (int x : {5, -3, 12, 7, 0})
+        tree.Insert(x);
+
+    auto result = operations::Max(tree);
+
+    ASSERT_TRUE(result.has_value());
+    ASSERT_EQ(*result, 12);
 }
 
 TEST(ternary_tree_functional, max_empty) {
     TernaryTree<int> tree;
-    MaxVisitor<int> visitor;
-    InOrderTraversal<int> order;
-    tree.Traverse(order, visitor);
-    ASSERT_FALSE(visitor.GetResult().has_value());
+
+    ASSERT_FALSE(operations::Max(tree).has_value());
 }
 
 TEST(ternary_tree_functional, where_even) {
     TernaryTree<int> tree;
-    for (int x : {5, -3, 12, 7, 0}) tree.Insert(x);
-    WhereVisitor<int> visitor([](const int& x) { return x % 2 == 0; });
-    InOrderTraversal<int> order;
-    tree.Traverse(order, visitor);
-    ASSERT_EQ(InOrderValues(visitor.GetResult()), std::vector<int>({0, 12}));
+
+    for (int x : {5, -3, 12, 7, 0})
+        tree.Insert(x);
+
+    auto result = operations::Filter(tree, 1);
+
+    ASSERT_EQ(InOrderValues(result),
+              std::vector<int>({0, 12}));
 }
 
 TEST(ternary_tree_functional, map_square_type_change) {
     TernaryTree<int> tree;
-    for (int x : {5, -3, 12, 7, 0}) tree.Insert(x);
-    MapVisitor<int, long long> visitor([](const int& x) { return static_cast<long long>(x) * x; });
-    InOrderTraversal<int> order;
-    tree.Traverse(order, visitor);
-    ASSERT_EQ(InOrderValues(visitor.GetResult()), std::vector<long long>({0, 9, 25, 49, 144}));
+
+    for (int x : {5, -3, 12, 7, 0})
+        tree.Insert(x);
+
+    TernaryTree<long long> result =
+        operations::MapSquare(tree);
+
+    ASSERT_EQ(InOrderValues(result),
+              std::vector<long long>({0, 9, 25, 49, 144}));
 }
 
 TEST(ternary_tree_functional, map_collisions_dedup) {
     TernaryTree<int> tree;
-    tree.Insert(-2);
-    tree.Insert(2);
-    MapVisitor<int, int> visitor([](const int& x) { return x < 0 ? -x : x; });
-    InOrderTraversal<int> order;
-    tree.Traverse(order, visitor);
-    ASSERT_EQ(visitor.GetResult().size(), 1u);
+
+    tree.Insert(-2000);
+    tree.Insert(2000);
+
+    auto result = operations::MapInt(tree, 5);
+
+    ASSERT_EQ(result.size(), 1u);
+    ASSERT_TRUE(result.Contains(2));
 }
 
 TEST(ternary_tree_functional, reduce_product) {
     TernaryTree<int> tree;
-    for (int x : {1, 2, 3, 4}) tree.Insert(x);
-    ReduceVisitor<int, long long> visitor(
-        [](const long long& acc, const int& x) { return acc * x; }, 1LL);
-    InOrderTraversal<int> order;
-    tree.Traverse(order, visitor);
-    ASSERT_EQ(visitor.GetResult(), 24LL);
+
+    for (int x : {1, 2, 3, 4})
+        tree.Insert(x);
+
+    ASSERT_EQ(operations::Product(tree), 24LL);
 }
 
 TEST(ternary_tree_functional, reduce_to_string) {
     TernaryTree<int> tree;
-    for (int x : {5, -3, 12, 7, 0}) tree.Insert(x);
-    ReduceVisitor<int, std::string> visitor(
-        [](const std::string& acc, const int& x) {
-            return acc.empty() ? std::to_string(x) : acc + "," + std::to_string(x);
-        }, std::string{});
-    InOrderTraversal<int> order;
-    tree.Traverse(order, visitor);
-    ASSERT_EQ(visitor.GetResult(), "-3,0,5,7,12");
+
+    for (int x : {5, -3, 12, 7, 0})
+        tree.Insert(x);
+
+    ASSERT_EQ(operations::Join(tree), "-3 0 5 7 12");
+}
+
+TEST(ternary_tree_functional, reduce_count) {
+    TernaryTree<int> tree;
+
+    for (int x : {5, -3, 12, 7, 0})
+        tree.Insert(x);
+
+    ASSERT_EQ(operations::Count(tree), 5u);
+}
+
+TEST(ternary_tree_functional, reduce_product_zero) {
+    TernaryTree<int> tree;
+
+    for (int x : {1, 2, 3, 0})
+        tree.Insert(x);
+
+    ASSERT_EQ(operations::Product(tree), 0LL);
+}
+
+TEST(ternary_tree_functional, map_overflow) {
+    TernaryTree<int> tree;
+
+    tree.Insert(INT_MAX);
+
+    ASSERT_THROW(
+        operations::MapInt(tree, 1),
+        std::overflow_error
+    );
 }

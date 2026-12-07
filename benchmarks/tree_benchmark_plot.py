@@ -1,30 +1,122 @@
 import csv
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FixedLocator, FuncFormatter
 
-rows = list(csv.DictReader(open("benchmark.csv", encoding="utf-8")))
+with open("benchmark.csv", encoding="utf-8") as file:
+    rows = list(csv.DictReader(file))
+
 n = [int(r["N"]) for r in rows]
+m = [int(r["M"]) for r in rows]
 
-series = {
-    "2-3 insert": [float(r["tree_insert_ms"]) for r in rows],
-    "2-3 search": [float(r["tree_search_ms"]) for r in rows],
-    "2-3 remove": [float(r["tree_remove_ms"]) for r in rows],
-    "set insert": [float(r["set_insert_ms"]) for r in rows],
-    "set search": [float(r["set_search_ms"]) for r in rows],
-    "set remove": [float(r["set_remove_ms"]) for r in rows],
+operations = {
+    "insert": "Вставка",
+    "search": "Поиск",
+    "remove": "Удаление"
 }
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5))
-for name, ys in series.items():
-    style = "-" if name.startswith("2-3") else "--"
-    ax1.plot(n, ys, style, marker="o", label=name)
-    ax2.plot(n, [y / nn * 1e6 for y, nn in zip(ys, n)], style, marker="o", label=name)
+fig, axes = plt.subplots(
+    3, 2,
+    figsize=(14, 12),
+    constrained_layout=True
+)
 
-ax1.set_xscale("log"); ax1.set_xlabel("N"); ax1.set_ylabel("время, мс")
-ax1.set_title("Суммарное время от N"); ax1.grid(alpha=0.3); ax1.legend()
+for i, (operation, title) in enumerate(operations.items()):
 
-ax2.set_xscale("log"); ax2.set_xlabel("N"); ax2.set_ylabel("нс на операцию")
-ax2.set_title("Среднее время одной операции"); ax2.grid(alpha=0.3); ax2.legend()
+    tree = [
+        float(r[f"tree_{operation}_ms"])
+        for r in rows
+    ]
 
-fig.tight_layout()
-fig.savefig("benchmark.png", dpi=150)
-print("сохранено в benchmark.png")
+    std_set = [
+        float(r[f"set_{operation}_ms"])
+        for r in rows
+    ]
+
+    # Для поиска размер дерева постоянен
+    if operation == "search":
+        tree_ns = [
+            t / count * 1e6
+            for t, count in zip(tree, n)
+        ]
+
+        set_ns = [
+            t / count * 1e6
+            for t, count in zip(std_set, n)
+        ]
+
+    # Для вставки и удаления используем новые замеры
+    else:
+        tree_near = [
+            float(r[f"tree_{operation}_near_ms"])
+            for r in rows
+        ]
+
+        set_near = [
+            float(r[f"set_{operation}_near_ms"])
+            for r in rows
+        ]
+
+        tree_ns = [
+            t / count * 1e6
+            for t, count in zip(tree_near, m)
+        ]
+
+        set_ns = [
+            t / count * 1e6
+            for t, count in zip(set_near, m)
+        ]
+
+    # Левый график
+    ax = axes[i, 0]
+
+    ax.plot(n, tree, "-", marker="o", label="2-3 дерево")
+    ax.plot(n, std_set, "--", marker="o", label="std::set")
+
+    ax.set_xscale("log")
+    ax.set_ylabel("Время, мс")
+    ax.set_title(f"{title}: суммарное время")
+    ax.grid(alpha=0.3)
+    ax.legend()
+
+    # Правый график
+    ax = axes[i, 1]
+
+    ax.plot(n, tree_ns, "-", marker="o", label="2-3 дерево")
+    ax.plot(n, set_ns, "--", marker="o", label="std::set")
+
+    ax.set_xscale("log")
+    ax.set_ylabel("Время, нс/операцию")
+    ax.set_title(f"{title}: одна операция при размере ≈ N")
+    ax.grid(alpha=0.3)
+    ax.legend()
+
+# Подписи горизонтальной оси
+ticks = [
+    10000, 20000, 50000,
+    100000, 200000, 500000,
+    1000000
+]
+
+for ax in axes.flat:
+    ax.xaxis.set_major_locator(FixedLocator(ticks))
+
+    ax.xaxis.set_major_formatter(
+        FuncFormatter(lambda x, pos: f"{x / 1000:g}k")
+    )
+
+axes[2, 0].set_xlabel("N")
+axes[2, 1].set_xlabel("N")
+
+repeats = rows[0]["repeats"]
+
+fig.suptitle(
+    f"Сравнение 2-3 дерева и std::set\n"
+    f"Количество точек: {len(n)}, повторов: {repeats}",
+    fontsize=16
+)
+
+fig.savefig("benchmark.png", dpi=200)
+
+print("Графики сохранены в benchmark.png")
+
+plt.show()

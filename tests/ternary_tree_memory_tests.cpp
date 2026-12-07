@@ -1,7 +1,7 @@
+#include "test_helpers.h"
 #include <gtest/gtest.h>
 #include <utility>
-#include "base/adt/ternary_tree.h"
-#include "base/traversal/collect_visitor.h"
+#include "library/ternary_tree.h"
 
 TEST(ternary_tree_memory, default_constructor) {
     TernaryTree<int> tree;
@@ -71,10 +71,14 @@ TEST(ternary_tree_memory, move_assignment) {
     ASSERT_TRUE(second.Contains(2));
 }
 
-TEST(ternary_tree_memory, clear_via_from_string) {
+TEST(ternary_tree_memory, clear_via_deserialize) {
     TernaryTree<int> tree;
-    for (int x : {1, 2, 3}) tree.Insert(x);
-    tree.FromString("{}");
+
+    for (int x : {1, 2, 3})
+        tree.Insert(x);
+
+    tree = DeserializeText("{}");
+
     ASSERT_TRUE(tree.empty());
     ASSERT_EQ(tree.size(), 0u);
 }

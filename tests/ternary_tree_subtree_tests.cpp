@@ -1,6 +1,6 @@
+#include "test_helpers.h"
 #include <gtest/gtest.h>
-#include "base/adt/ternary_tree.h"
-#include "base/traversal/collect_visitor.h" 
+#include "library/ternary_tree.h"
 
 TEST(ternary_tree_subtree, extract_internal) {
     TernaryTree<int> tree;
@@ -18,10 +18,10 @@ TEST(ternary_tree_subtree, extract_missing_is_empty) {
 
 TEST(ternary_tree_subtree, extract_is_valid_tree) {
     TernaryTree<int> tree;
-    for (int x : {10, 5, 20, 15, 30, 1, 7}) tree.Insert(x);
+    for (int x : {10, 5, 20, 15, 30, 1, 7})
+        tree.Insert(x);
     TernaryTree<int> sub = tree.ExtractSubtree(20);
-    TernaryTree<int> reparsed;
-    reparsed.FromString(sub.ToString());  
+    auto reparsed = DeserializeText(SerializeText(sub));
     ASSERT_TRUE(reparsed == sub);
 }
 

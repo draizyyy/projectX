@@ -1,6 +1,6 @@
+#include "test_helpers.h"
 #include <gtest/gtest.h>
-#include "base/adt/ternary_tree.h"
-#include "base/traversal/collect_visitor.h"
+#include "library/ternary_tree.h"
 
 TEST(ternary_tree_remove, only_element) {
     TernaryTree<int> tree;

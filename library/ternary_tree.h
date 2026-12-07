@@ -1,5 +1,4 @@
 #pragma once
-#include "base/traversal/i_traversal_strategy.h"
 
 #include <stdexcept>
 #include <cctype>
@@ -10,11 +9,22 @@
 #include <sstream>
 #include <string>
 
+enum class TraversalOrder {
+    InOrder,
+    PreOrder,
+    PostOrder
+};
+
+template <typename T>
+class TreeSerializer;
+
 template <typename T>
 class TernaryTree {
 private:
+    friend class TreeSerializer<T>;
+
     struct Node {
-        T first_key;             
+        T first_key;          
         std::optional<T> second_key;  
 
         std::shared_ptr<Node> left;
@@ -29,7 +39,7 @@ private:
     std::shared_ptr<Node> root_;
     std::size_t size_ = 0;
 
-    std::shared_ptr<Node> Split(std::shared_ptr<Node>& current, T new_key, 
+    std::shared_ptr<Node> SplitNode(std::shared_ptr<Node>& current, T new_key, 
         std::shared_ptr<Node> left_new = nullptr, std::shared_ptr<Node> right_new = nullptr) 
     {
         T keys[3] = {current->first_key, *current->second_key, new_key};
@@ -41,61 +51,47 @@ private:
         }   
 
         T min = keys[0], mid = keys[1], max = keys[2];
-        auto up_node = std::make_shared<Node>(mid);
+        auto promoted_node = std::make_shared<Node>(mid);
         auto right_node = std::make_shared<Node>(max);
 
-        std::shared_ptr<Node> sons[4];
+        std::shared_ptr<Node> children[4];
 
         if (new_key < current->first_key) {
-            sons[0] = std::move(left_new);
-            sons[1] = std::move(right_new);
-            sons[2] = std::move(current->middle);
-            sons[3] = std::move(current->right);
+            children[0] = std::move(left_new);
+            children[1] = std::move(right_new);
+            children[2] = std::move(current->middle);
+            children[3] = std::move(current->right);
         } else if (new_key < *current->second_key) {
-            sons[0] = std::move(current->left);
-            sons[1] = std::move(left_new);
-            sons[2] = std::move(right_new);
-            sons[3] = std::move(current->right);
+            children[0] = std::move(current->left);
+            children[1] = std::move(left_new);
+            children[2] = std::move(right_new);
+            children[3] = std::move(current->right);
         }  else {
-            sons[0] = std::move(current->left);
-            sons[1] = std::move(current->middle);
-            sons[2] = std::move(left_new);
-            sons[3] = std::move(right_new);
+            children[0] = std::move(current->left);
+            children[1] = std::move(current->middle);
+            children[2] = std::move(left_new);
+            children[3] = std::move(right_new);
         }
 
         current->first_key = min;
         current->second_key.reset();
-        current->left = std::move(sons[0]);
-        current->right = std::move(sons[1]);
+        current->left = std::move(children[0]);
+        current->right = std::move(children[1]);
         current->middle = nullptr;
-        right_node->left = std::move(sons[2]);
-        right_node->right = std::move(sons[3]);
+        right_node->left = std::move(children[2]);
+        right_node->right = std::move(children[3]);
         right_node->middle = nullptr;
-        up_node->left = std::move(current);
-        up_node->right = std::move(right_node);
-        return up_node; 
-    }
-
-    bool ContainsRecursive(const Node* current, const T& value) const {
-        if (!current) {
-            return false;
-        }
-
-        if ((current->first_key == value) || (current->second_key && *current->second_key == value)) {
-            return true;
-        }
-        
-        if (value < current->first_key) {
-            return ContainsRecursive(current->left.get(), value);
-        } 
-        if (current->second_key && value < *current->second_key) {
-            return ContainsRecursive(current->middle.get(), value);
-        }
-        return ContainsRecursive(current->right.get(), value);
+        promoted_node->left = std::move(current);
+        promoted_node->right = std::move(right_node);
+        return promoted_node; 
     }
 
     std::shared_ptr<Node> InsertRecursive(std::shared_ptr<Node>& current, T value) {
+        if (value == current->first_key || (current->second_key && value == *current->second_key)) {
+            return nullptr;
+        }
         if (!current->left) {
+            size_++;
             if (!current->second_key) {
                 if (value < current->first_key) {
                     current->second_key = std::move(current->first_key);
@@ -106,7 +102,7 @@ private:
                 return nullptr;
             }  
             else {
-                return Split(current, std::move(value)); 
+                return SplitNode(current, std::move(value)); 
             }
         }
         
@@ -137,7 +133,7 @@ private:
             }
             return nullptr; 
         } else {
-            return Split(current, promoted->first_key, std::move(promoted->left), std::move(promoted->right));
+            return SplitNode(current, promoted->first_key, std::move(promoted->left), std::move(promoted->right));
         }
     }
 
@@ -175,27 +171,27 @@ private:
         return FindNodeRecursive(current->right.get(), value);
     }
 
-    std::shared_ptr<Node> CloneRecursive(const Node* current) const {
+    std::shared_ptr<Node> CloneSubtree(const Node* current) const {
         if (!current) return nullptr;
         auto copy = current->second_key ? std::make_shared<Node>(current->first_key, *current->second_key)
             : std::make_shared<Node>(current->first_key);
-        copy->left = CloneRecursive(current->left.get());
-        copy->middle = CloneRecursive(current->middle.get());
-        copy->right = CloneRecursive(current->right.get());
+        copy->left = CloneSubtree(current->left.get());
+        copy->middle = CloneSubtree(current->middle.get());
+        copy->right = CloneSubtree(current->right.get());
         return copy;
     }
 
-    bool NodeEqualsRecursive(const Node* a, const Node* b) const {
+    bool AreSubtreesEqual(const Node* a, const Node* b) const {
         if (!a || !b) return a == b;
         if (!(a->first_key == b->first_key)) return false;
         if (static_cast<bool>(a->second_key) != static_cast<bool>(b->second_key)) return false;
         if (a->second_key && !(*a->second_key == *b->second_key)) return false;
-        return NodeEqualsRecursive(a->left.get(), b->left.get())
-            && NodeEqualsRecursive(a->middle.get(), b->middle.get())
-            && NodeEqualsRecursive(a->right.get(), b->right.get());
+        return AreSubtreesEqual(a->left.get(), b->left.get())
+            && AreSubtreesEqual(a->middle.get(), b->middle.get())
+            && AreSubtreesEqual(a->right.get(), b->right.get());
     }
     
-    const Node* FindMin(const Node* node) const {
+    const Node* FindMinNode(const Node* node) const {
         if (!node) {
             return nullptr;
         }
@@ -209,14 +205,14 @@ private:
         if (!parent) {
             return false;
         }
-        std::shared_ptr<Node> under;
+        std::shared_ptr<Node> underflow_subtree;
 
         if (child_index == 0) {
-            under = std::move(parent->left);
+            underflow_subtree = std::move(parent->left);
         } else if (child_index == 1) {
-            under = std::move(parent->middle);
+            underflow_subtree = std::move(parent->middle);
         } else {
-            under = std::move(parent->right);
+            underflow_subtree = std::move(parent->right);
         }
 
         if (child_index == 0) {
@@ -224,7 +220,7 @@ private:
                 parent->second_key ? parent->middle : parent->right;
 
             if (!donor) {
-                parent->left = std::move(under);
+                parent->left = std::move(underflow_subtree);
                 return false;
             }
 
@@ -237,7 +233,7 @@ private:
                     parent->left = std::make_shared<Node>(std::move(parent_key));
                 } else {
                     auto new_child = std::make_shared<Node>(std::move(parent_key));
-                    new_child->left = std::move(under);
+                    new_child->left = std::move(underflow_subtree);
                     new_child->right = std::move(donor->left);
                     donor->left = std::move(donor->middle);
                     donor->middle = nullptr;
@@ -248,33 +244,33 @@ private:
 
             T parent_key = std::move(parent->first_key);
             if (!donor->left) {
-                auto new_leaf = std::make_shared<Node>(std::move(parent_key),
+                auto merged_node = std::make_shared<Node>(std::move(parent_key),
                 std::move(donor->first_key));
 
                 if (parent->second_key) {
                     parent->first_key = std::move(*parent->second_key);
                     parent->second_key.reset();
-                    parent->left = std::move(new_leaf);
+                    parent->left = std::move(merged_node);
                     parent->middle = nullptr;
                     return false;
                 } else {
-                    parent = std::move(new_leaf);
+                    parent = std::move(merged_node);
                     return true;
                 }
             } else {
-                auto new_leaf = std::make_shared<Node>(std::move(parent_key),
+                auto merged_node = std::make_shared<Node>(std::move(parent_key),
                 std::move(donor->first_key));
-                new_leaf->left = std::move(under);
-                new_leaf->middle = std::move(donor->left);
-                new_leaf->right = std::move(donor->right);
+                merged_node->left = std::move(underflow_subtree);
+                merged_node->middle = std::move(donor->left);
+                merged_node->right = std::move(donor->right);
                 if (parent->second_key) {
                     parent->first_key = std::move(*parent->second_key);
                     parent->second_key.reset();
-                    parent->left = std::move(new_leaf);
+                    parent->left = std::move(merged_node);
                     parent->middle = nullptr;
                     return false;
                 } else {
-                    parent = std::move(new_leaf);
+                    parent = std::move(merged_node);
                     return true;
                 }
             }
@@ -284,7 +280,7 @@ private:
             std::shared_ptr<Node>& donor =
             parent->second_key ? parent->middle : parent->left;
             if (!donor) {
-                parent->right = std::move(under);
+                parent->right = std::move(underflow_subtree);
                 return false;
             }
             if (donor->second_key) {
@@ -302,7 +298,7 @@ private:
                 } else {
                     auto new_child = std::make_shared<Node>(std::move(parent_key));
                     new_child->left = std::move(donor->right);
-                    new_child->right = std::move(under);
+                    new_child->right = std::move(underflow_subtree);
                     donor->right = std::move(donor->middle);
                     donor->middle = nullptr;
                     parent->right = std::move(new_child);
@@ -317,33 +313,33 @@ private:
                 parent_key = std::move(parent->first_key);
             }
             if (!donor->left) {
-                auto new_leaf = std::make_shared<Node>(std::move(donor->first_key),
+                auto merged_node = std::make_shared<Node>(std::move(donor->first_key),
                 std::move(parent_key));
                 if (parent->second_key) {
                     parent->second_key.reset();
-                    parent->right = std::move(new_leaf);
+                    parent->right = std::move(merged_node);
                     parent->middle = nullptr;
                     return false;
                 } else {
-                    parent = std::move(new_leaf);
+                    parent = std::move(merged_node);
                     return true;
                 }
             } else {
-                auto new_leaf = std::make_shared<Node>(
+                auto merged_node = std::make_shared<Node>(
                     std::move(donor->first_key),
                     std::move(parent_key)
                 );
-                new_leaf->left = std::move(donor->left);
-                new_leaf->middle = std::move(donor->right);
-                new_leaf->right = std::move(under);
+                merged_node->left = std::move(donor->left);
+                merged_node->middle = std::move(donor->right);
+                merged_node->right = std::move(underflow_subtree);
 
                 if (parent->second_key) {
                     parent->second_key.reset();
-                    parent->right = std::move(new_leaf);
+                    parent->right = std::move(merged_node);
                     parent->middle = nullptr;
                     return false;
                 } else {
-                    parent = std::move(new_leaf);
+                    parent = std::move(merged_node);
                     return true;
                 }
             }
@@ -351,13 +347,13 @@ private:
 
         if (child_index == 1) {
             if (!parent->second_key) {
-                parent->middle = std::move(under);
+                parent->middle = std::move(underflow_subtree);
                 return false;
             }
             std::shared_ptr<Node>& left = parent->left;
             std::shared_ptr<Node>& right = parent->right;
             if (!left || !right) {
-                parent->middle = std::move(under);
+                parent->middle = std::move(underflow_subtree);
                 return false;
             }
 
@@ -370,7 +366,7 @@ private:
                 } else {
                     auto new_middle = std::make_shared<Node>(std::move(parent_key));
                     new_middle->left = std::move(left->right);
-                    new_middle->right = std::move(under);
+                    new_middle->right = std::move(underflow_subtree);
                     left->right = std::move(left->middle);
                     left->middle = nullptr;
                     parent->middle = std::move(new_middle);
@@ -388,7 +384,7 @@ private:
                     parent->middle = std::make_shared<Node>(std::move(parent_key));
                 } else {
                     auto new_middle = std::make_shared<Node>(std::move(parent_key));
-                    new_middle->left = std::move(under);
+                    new_middle->left = std::move(underflow_subtree);
                     new_middle->right = std::move(right->left);
                     right->left = std::move(right->middle);
                     right->middle = nullptr;
@@ -400,25 +396,25 @@ private:
             T parent_key = std::move(parent->first_key);
 
             if (!left->left) {
-                auto new_leaf = std::make_shared<Node>(std::move(left->first_key), 
+                auto merged_node = std::make_shared<Node>(std::move(left->first_key), 
                 std::move(parent_key));
 
                 parent->first_key = std::move(*parent->second_key);
                 parent->second_key.reset();
-                parent->left = std::move(new_leaf);
+                parent->left = std::move(merged_node);
                 parent->middle = nullptr;
                 return false;
             } else {
-                auto new_leaf = std::make_shared<Node>(
+                auto merged_node = std::make_shared<Node>(
                     std::move(left->first_key),
                     std::move(parent_key)
                 );
-                new_leaf->left = std::move(left->left);
-                new_leaf->middle = std::move(left->right);
-                new_leaf->right = std::move(under);
+                merged_node->left = std::move(left->left);
+                merged_node->middle = std::move(left->right);
+                merged_node->right = std::move(underflow_subtree);
                 parent->first_key = std::move(*parent->second_key);
                 parent->second_key.reset();
-                parent->left = std::move(new_leaf);
+                parent->left = std::move(merged_node);
                 parent->middle = nullptr;
                 return false;
             }
@@ -452,6 +448,7 @@ private:
             if (!found) {
                 return false;
             }
+            --size_;
             if (is_second) {
                 current->second_key.reset();
                 return false;
@@ -479,7 +476,7 @@ private:
                 subtree = &current->right;
                 target_index = 2;
             }
-            const Node* next_node = FindMin(subtree->get());
+            const Node* next_node = FindMinNode(subtree->get());
             if (!next_node) {
                 return false;
             }
@@ -511,42 +508,56 @@ private:
         return false;
     }
 
-    void PreOrderRecursive(const Node* node, IVisitor<T>& visitor) const {
+    // ключи -> левый -> средний -> правый
+    template <typename Func>
+    void PreOrderRecursive(const Node* node, Func& func) const {
         if (!node) return;
+        func(node->first_key);
 
-        visitor.Visit(node->first_key);
-        if (node->second_key)
-            visitor.Visit(*node->second_key);
+        if (node->second_key) {
+            func(*node->second_key);
+        }
 
-        PreOrderRecursive(node->left.get(), visitor);
-        PreOrderRecursive(node->middle.get(), visitor);
-        PreOrderRecursive(node->right.get(), visitor);
+        PreOrderRecursive(node->left.get(), func);
+        PreOrderRecursive(node->middle.get(), func);
+        PreOrderRecursive(node->right.get(), func);
     }
 
-    void InOrderRecursive(const Node* node, IVisitor<T>& visitor) const {
+    // Л -> 1-ый ключ -> С -> 2-ой ключ -> П
+    template <typename Func>
+    void InOrderRecursive(const Node* node, Func& func) const {
         if (!node) return;
-        InOrderRecursive(node->left.get(), visitor);
-        visitor.Visit(node->first_key);
+
+        InOrderRecursive(node->left.get(), func);
+        func(node->first_key);
+
         if (node->second_key) {
-            InOrderRecursive(node->middle.get(), visitor);
-            visitor.Visit(*node->second_key);
+            InOrderRecursive(node->middle.get(), func);
+            func(*node->second_key);
         }
-        InOrderRecursive(node->right.get(), visitor);
+
+        InOrderRecursive(node->right.get(), func);
     }
 
-    void PostOrderRecursive(const Node* node, IVisitor<T>& visitor) const {
+    // Л -> С -> П -> ключи
+    template <typename Func>
+    void PostOrderRecursive(const Node* node, Func& func) const {
         if (!node) return;
-        PostOrderRecursive(node->left.get(), visitor);
+
+        PostOrderRecursive(node->left.get(), func);
+
         if (node->second_key) {
-            PostOrderRecursive(node->middle.get(), visitor);
+            PostOrderRecursive(node->middle.get(), func);
         }
-        PostOrderRecursive(node->right.get(), visitor);
-        visitor.Visit(node->first_key);
+
+        PostOrderRecursive(node->right.get(), func);
+        func(node->first_key);
+
         if (node->second_key) {
-            visitor.Visit(*node->second_key);
+            func(*node->second_key);
         }
     }
-
+        
     void SkipSpaces(const std::string& s, std::size_t& pos) const {
         while (pos < s.size() && std::isspace(static_cast<unsigned char>(s[pos]))) ++pos;
     }
@@ -612,23 +623,23 @@ private:
         return node;
     }
 
-    bool CheckOrderRecursive(const Node* current, std::optional<T> lower,
+    bool ValidateKeyOrder(const Node* current, std::optional<T> lower,
                              std::optional<T> upper) const {
         if (!current) return true;
         const T& k1 = current->first_key;
         if (lower && !(*lower < k1)) return false;
         if (upper && !(k1 < *upper)) return false;
         if (!current->second_key) {
-            return CheckOrderRecursive(current->left.get(), lower, k1)
-                && CheckOrderRecursive(current->right.get(), k1, upper);
+            return ValidateKeyOrder(current->left.get(), lower, k1)
+                && ValidateKeyOrder(current->right.get(), k1, upper);
         }
         const T& k2 = *current->second_key;
         if (!(k1 < k2)) return false;
         if (lower && !(*lower < k2)) return false;
         if (upper && !(k2 < *upper)) return false;
-        return CheckOrderRecursive(current->left.get(), lower, k1)
-            && CheckOrderRecursive(current->middle.get(), k1, k2)
-            && CheckOrderRecursive(current->right.get(), k2, upper);
+        return ValidateKeyOrder(current->left.get(), lower, k1)
+            && ValidateKeyOrder(current->middle.get(), k1, k2)
+            && ValidateKeyOrder(current->right.get(), k2, upper);
     }
 
     std::size_t CountKeysRecursive(const Node* current) const {
@@ -641,7 +652,7 @@ private:
 public:
     TernaryTree() = default;
     TernaryTree(const TernaryTree& other)
-        : root_(CloneRecursive(other.root_.get())), size_(other.size_) {}
+        : root_(CloneSubtree(other.root_.get())), size_(other.size_) {}
     TernaryTree(TernaryTree&& other) noexcept
         : root_(std::move(other.root_)), size_(other.size_) {
         other.size_ = 0;
@@ -649,7 +660,7 @@ public:
 
     TernaryTree& operator=(const TernaryTree& other) {
         if (this != &other) {
-            root_ = CloneRecursive(other.root_.get());
+            root_ = CloneSubtree(other.root_.get());
             size_ = other.size_;
         }
         return *this;
@@ -664,13 +675,13 @@ public:
     }
 
     bool operator==(const TernaryTree& other) const {
-        return NodeEqualsRecursive(root_.get(), other.root_.get());
+        return AreSubtreesEqual(root_.get(), other.root_.get());
     }
     bool operator!=(const TernaryTree& other) const { return !(*this == other); }
 
     TernaryTree ExtractSubtree(const T& value) const {    
         TernaryTree result;
-        result.root_ = CloneRecursive(FindNodeRecursive(root_.get(), value));
+        result.root_ = CloneSubtree(FindNodeRecursive(root_.get(), value));
         result.size_ = CountKeysRecursive(result.root_.get());
         return result;
     }
@@ -678,38 +689,32 @@ public:
     bool ContainsSubtree(const TernaryTree& other) const {
         if (!other.root_) return true;
         const Node* candidate = FindNodeRecursive(root_.get(), other.root_->first_key);
-        return NodeEqualsRecursive(candidate, other.root_.get());
+        return AreSubtreesEqual(candidate, other.root_.get());
     }
-
 
     bool Contains(const T& value) const {
-        return ContainsRecursive(root_.get(), value);
+        return FindNodeRecursive(root_.get(), value) != nullptr;
     }
-    void Insert(T value) {
-        if (Contains(value)) {
-            return;
-        }
-        size_++;
 
+    void Insert(T value) {
         if (!root_) {
             root_ = std::make_shared<Node>(std::move(value));
+            size_++;
             return;
         }
         auto promoted_node = InsertRecursive(root_, std::move(value));
+
         if (promoted_node) {
             root_ = std::move(promoted_node);
         }
     }
 
     bool Remove(T value) {
-        if (!Contains(value)) {
-            return false;
-        }
+        std::size_t old_size = size_;
 
-        --size_;
         RemoveRecursive(root_, std::move(value));
 
-        return true;
+        return size_ < old_size;
     }
 
     std::size_t size() const { 
@@ -720,6 +725,7 @@ public:
         return !root_; 
     }
 
+    // внещний класс должен это делать, используя Traverse дерева
     std::string ToString() {
         if (!root_) {
             return "{}";
@@ -729,6 +735,8 @@ public:
         return s.str();
     }
 
+    // отдельный класс т.к. формат хранения одного дерева может/должен разнится
+    // этот внешний класс парсит строку и создает(и возвращает) новое дерево
     void FromString(const std::string& s) {
         const std::size_t begin = s.find_first_not_of(" \t\r\n");
         if (begin == std::string::npos) { root_ = nullptr; size_ = 0; return; }
@@ -741,18 +749,27 @@ public:
         auto new_root = FromStringRecursive(t, pos, 0, leaf_depth);
         SkipSpaces(t, pos);
         if (pos != t.size()) throw std::invalid_argument("FromString: лишние символы в конце");
-        if (new_root && !CheckOrderRecursive(new_root.get(), std::nullopt, std::nullopt))
+        if (new_root && !ValidateKeyOrder(new_root.get(), std::nullopt, std::nullopt))
             throw std::invalid_argument("FromString: нарушен порядок ключей");
 
         size_ = CountKeysRecursive(new_root.get());
         root_ = std::move(new_root);
     }
 
-    void Traverse(ITraversalStrategy<T>& strategy, IVisitor<T>& visitor) const {
-        strategy.Traverse(*this, visitor);
+    template <typename Func>
+    void ForEach(Func&& func, TraversalOrder order = TraversalOrder::InOrder) const {
+        switch (order) {
+            case TraversalOrder::InOrder:
+                InOrderRecursive(root_.get(), func);
+                break;
+
+            case TraversalOrder::PreOrder:
+                PreOrderRecursive(root_.get(), func);
+                break;
+
+            case TraversalOrder::PostOrder:
+                PostOrderRecursive(root_.get(), func);
+                break;
+        }
     }
-    
-    void TraverseInOrder(IVisitor<T>& visitor) const { InOrderRecursive(root_.get(), visitor); }
-    void TraversePreOrder(IVisitor<T>& visitor) const { PreOrderRecursive(root_.get(), visitor); }
-    void TraversePostOrder(IVisitor<T>& visitor) const { PostOrderRecursive(root_.get(), visitor); }
 };
