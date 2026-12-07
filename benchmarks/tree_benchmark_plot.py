@@ -32,7 +32,6 @@ for i, (operation, title) in enumerate(operations.items()):
         for r in rows
     ]
 
-    # Для поиска размер дерева постоянен
     if operation == "search":
         tree_ns = [
             t / count * 1e6
@@ -44,7 +43,6 @@ for i, (operation, title) in enumerate(operations.items()):
             for t, count in zip(std_set, n)
         ]
 
-    # Для вставки и удаления используем новые замеры
     else:
         tree_near = [
             float(r[f"tree_{operation}_near_ms"])
@@ -66,7 +64,6 @@ for i, (operation, title) in enumerate(operations.items()):
             for t, count in zip(set_near, m)
         ]
 
-    # Левый график
     ax = axes[i, 0]
 
     ax.plot(n, tree, "-", marker="o", label="2-3 дерево")
@@ -78,7 +75,6 @@ for i, (operation, title) in enumerate(operations.items()):
     ax.grid(alpha=0.3)
     ax.legend()
 
-    # Правый график
     ax = axes[i, 1]
 
     ax.plot(n, tree_ns, "-", marker="o", label="2-3 дерево")
@@ -90,7 +86,6 @@ for i, (operation, title) in enumerate(operations.items()):
     ax.grid(alpha=0.3)
     ax.legend()
 
-# Подписи горизонтальной оси
 ticks = [
     10000, 20000, 50000,
     100000, 200000, 500000,
