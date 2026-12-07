@@ -9,7 +9,7 @@ add_subdirectory(tree_lib)
 
 add_executable(app
     main/main.cpp
-    operations/tree_operations.cpp
+    gui/ui_logic/tree_operations.cpp
     gui/console_ui.cpp
     gui/tree_visualizer.cpp
 )
@@ -41,7 +41,7 @@ add_executable(ternary_tree_tests
     tests/ternary_tree_serialization_tests.cpp
     tests/ternary_tree_subtree_tests.cpp
     tests/ternary_tree_stress_tests.cpp
-    operations/tree_operations.cpp
+    gui/ui_logic/tree_operations.cpp
 )
 
 target_include_directories(ternary_tree_tests PRIVATE

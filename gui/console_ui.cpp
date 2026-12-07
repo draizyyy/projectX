@@ -1,6 +1,6 @@
 #include "console_ui.h"
 #include "tree_visualizer.h"
-#include "operations/tree_operations.h"
+#include "gui/ui_logic/tree_operations.h"
 #include "tree_serializer.h"
 
 #include <iostream>
@@ -58,7 +58,7 @@ namespace {
 
         gui::DrawTree(stream);
     }
-    
+
     void PrintMenu(const TernaryTree<int>& tree) {
         std::cout << "\n======== 2-3 ДЕРЕВО ========\n";
         std::cout << "Количество ключей: "
